@@ -1,157 +1,141 @@
-Aqui está um exemplo de um arquivo `README.md` para o seu jogo:
-
----
-
 # Jogo de Adivinhação com Flask
 
 Este é um simples jogo de adivinhação desenvolvido utilizando o framework Flask. O jogador deve adivinhar uma senha criada aleatoriamente, e o sistema fornecerá feedback sobre o número de letras corretas e suas respectivas posições.
 
-## Funcionalidades
+### Instalação e execução
 
-- Criação de um novo jogo com uma senha fornecida pelo usuário.
-- Adivinhe a senha e receba feedback se as letras estão corretas e/ou em posições corretas.
-- As senhas são armazenadas  utilizando base64.
-- As adivinhações incorretas retornam uma mensagem com dicas.
-  
-## Requisitos
+O número de instâncias do backend é definido na hora de subir os containers com `--scale backend=N`:
 
-- Python 3.8+ - 3.12
-- Flask
-- Um banco de dados local (ou um mecanismo de armazenamento configurado em `current_app.db`)
-- node 18.17.0
+```bash
+git clone https://github.com/jcabralc/pucminas-CON-guess_game.git
+cd pucminas-CON-guess_game
+docker compose up --build -d --scale backend=2
+```
 
-## Instalação
+Para alterar a quantidade em um ambiente já em execução:
 
-1. Clone o repositório:
+```bash
+docker compose up -d --scale backend=3 --no-recreate
+```
 
-   ```bash
-   git clone https://github.com/fams/guess_game.git
-   cd guess-game
-   ```
+Para acompanhar os logs:
 
-2. Crie um ambiente virtual e ative-o:
+```bash
+docker compose logs -f
+```
 
-   ```bash
-   python3 -m venv venv
-   source venv/bin/activate  # Linux/Mac
-   venv\Scripts\activate  # Windows
-   ```
+Parar os serviços:
 
-3. Instale as dependências:
+```bash
+docker compose down
+```
 
-   ```bash
-   pip install -r requirements.txt
-   ```
+Parar e remover o volume do banco (apaga os dados persistidos):
 
-4. Configure o banco de dados com as variáveis de ambiente no arquivo start-backend.sh
-    1. Para sqlite
+```bash
+docker compose down -v
+```
 
-        ```bash
-            export FLASK_APP="run.py"
-            export FLASK_DB_TYPE="sqlite"            # Use SQLITE
-            export FLASK_DB_PATH="caminho/db.sqlite" # caminho do banco
-        ```
+### URL de acesso
 
-    2. Para Postgres
+Após subir os containers, acesse o jogo em:
 
-        ```bash
-            export FLASK_APP="run.py"
-            export FLASK_DB_TYPE="postgres"       # Use postgres
-            export FLASK_DB_USER="postgres"       # Usuário do banco
-            export FLASK_DB_NAME="postgres"       # Nome do Banco
-            export FLASK_DB_PASSWORD="secretpass" # Senha do banco
-            export FLASK_DB_HOST="localhost"      # Hostname
-            export FLASK_DB_PORT="5432"           # Porta
-        ```
+**http://localhost:8080**
 
-    3. Para DynamoDB
+O NGINX serve o frontend React e encaminha as requisições da API (`/api/*`) para o backend Flask.
 
-        ```bash
-        export FLASK_APP="run.py"
-        export FLASK_DB_TYPE="dynamodb"       # Use postgres
-        export AWS_DEFAULT_REGION="us-east-1" # AWS region
-        export AWS_ACCESS_KEY_ID="FAKEACCESSKEY123456" 
-        export AWS_SECRET_ACCESS_KEY="FakeSecretAccessKey987654321"
-        export AWS_SESSION_TOKEN="FakeSessionTokenABCDEFGHIJKLMNOPQRSTUVXYZ1234567890"
-        ```
+### Pré-requisitos
 
-5. Execute o backend
-
-   ```bash
-   ./start-backend.sh &
-   ```
-
-6. Cuidado! verifique se o seu linux está lendo o arquivo .sh com fim de linha do windows CRLF. Para verificar utilize o vim -b start-backend.sh
-
-## Frontend
-No diretorio de frontend
-
-1. Instale o node com o nvm. Se não tiver o nvm instalado, siga o [tutorial](https://github.com/nvm-sh/nvm?tab=readme-ov-file#installing-and-updating)
-
-    ```bash
-    nvm install 18.17.0
-    nvm use 18.17.0
-    # Habilite o yarn
-    corepack enable
-    ```
-
-2. Instale as dependências do node com o npm:
-
-    ```bash
-    npm install
-    ```
-
-3. Exporte a url onde está executando o backend e execute o backend.
-
-   ```bash
-    export REACT_APP_BACKEND_URL=http://localhost:5000
-    yarn start
-   ```
-
-## Como Jogar
-
-### 1. Criar um novo jogo
-
-Acesse a url do frontend http://localhost:3000
-
-Digite uma frase secreta
-
-Envie
-
-Salve o game-id
+- [Docker](https://docs.docker.com/get-docker/)
+- [Docker Compose](https://docs.docker.com/compose/install/)
 
 
-### 2. Adivinhar a senha
+### Acesso ao banco de dados pelo container
 
-Acesse a url do frontend http://localhost:3000
+O Postgres não expõe porta no host; o acesso é feito pelo container `guess_game_db` (serviço `db_postgres`).
 
-Vá para o endponint breaker
+Entrar no cliente `psql`:
 
-entre com o game_id que foi gerado pelo Creator
+```bash
+docker exec -it guess_game_db psql -U postgres -d postgres
+```
 
-Tente adivinhar
+Comandos úteis dentro do `psql`:
 
-## Estrutura do Código
-
-### Rotas:
-
-- **`/create`**: Cria um novo jogo. Armazena a senha codificada em base64 e retorna um `game_id`.
-- **`/guess/<game_id>`**: Permite ao usuário adivinhar a senha. Compara a adivinhação com a senha armazenada e retorna o resultado.
-
-### Classes Importantes:
-
-- **`Guess`**: Classe responsável por gerenciar a lógica de comparação entre a senha e a tentativa do jogador.
-- **`WrongAttempt`**: Exceção personalizada que é levantada quando a tentativa está incorreta.
+```sql
+\dt                          -- listar tabelas
+\d game                      -- estrutura da tabela game
+SELECT * FROM game;          -- ver todos os jogos
+SELECT game_id, attempts FROM game ORDER BY game_id;
+\q                           -- sair
+```
 
 
+### Arquitetura e decisões de design
 
-## Melhorias Futuras
+A aplicação é dividida em três serviços orquestrados pelo Docker Compose:
 
-- Implementar autenticação de usuário para salvar e carregar jogos.
-- Adicionar limite de tentativas.
-- Melhorar a interface de feedback para as tentativas de adivinhação.
+| Serviço | Imagem / Build | Função |
+|---------|----------------|--------|
+| `db_postgres` | `postgres:15-alpine` | Banco de dados persistente |
+| `backend` | `Dockerfile` (Python 3.12) | API Flask (escalável com `--scale backend=N`) |
+| `frontend` | `frontend/Dockerfile` (Node 18 + NGINX) | Frontend React + proxy reverso |
+
+**Rede:** todos os serviços compartilham a rede bridge `guess_game_network`, permitindo comunicação interna por nome de serviço (ex.: `db_postgres`, `backend`).
+
+**Volume:** o Postgres utiliza o volume nomeado `postgres_data`, mapeado em `/var/lib/postgresql/data`, garantindo persistência dos dados mesmo após recriação do container.
+
+**Resiliência:** todos os serviços possuem `restart: always`, reiniciando automaticamente em caso de falha. O Postgres possui `healthcheck`; os backends só iniciam após o banco estar pronto (`depends_on` com `condition: service_healthy`).
+
+**Proxy reverso e balanceamento de carga:** o container `frontend` executa o NGINX, que:
+- serve os arquivos estáticos do React em `/`;
+- encaminha `/api/` para o hostname `backend:5000`. O NGINX usa o resolver DNS interno do Docker (`127.0.0.11`) para resolver dinamicamente todas as instâncias criadas com `--scale backend=N`, distribuindo as requisições em round-robin sem listar cada container manualmente.
+
+**Frontend e API:** durante o build do React, a variável `REACT_APP_BACKEND_URL=/api` é definida, fazendo com que o frontend chame o backend via proxy NGINX, sem expor a porta do Flask externamente.
+
+### Atualização de componentes
+
+Cada componente pode ser atualizado trocando a versão da imagem ou reconstruindo o build, sem alterar o código-fonte da aplicação.
+
+**Banco de dados** — altere a tag da imagem em `docker-compose.yml`:
+
+```yaml
+db_postgres:
+  image: postgres:16-alpine  # nova versão
+```
+
+**Backend** — altere a versão base no `Dockerfile`:
+
+```dockerfile
+FROM python:3.12-slim
+```
+
+Depois reconstrua (mantendo o número de réplicas desejado):
+
+```bash
+docker compose up --build -d --scale backend=2
+```
+
+**Frontend / NGINX** — altere as tags em `frontend/Dockerfile`:
+
+```dockerfile
+FROM node:18.17.0-alpine AS build_stage
+# ...
+FROM nginx:1.25-alpine
+```
+
+Depois reconstrua:
+
+```bash
+docker compose up --build -d frontend
+```
+
+**Escalar o backend:** aumente ou reduza instâncias apenas com `--scale`, sem alterar arquivos de configuração:
+
+```bash
+docker compose up -d --scale backend=5 --no-recreate
+```
 
 ## Licença
 
 Este projeto está licenciado sob a [MIT License](LICENSE).
-

@@ -1,0 +1,17 @@
+.git
+.gitignore
+.venv
+venv
+.vscode
+.idea
+**/__pycache__
+**/*.pyc
+**/*.pyo
+db
+*.sqlite3
+frontend/node_modules
+frontend/build
+node_modules
+*.md
+tests
+frontend/cypress

@@ -1,0 +1,60 @@
+services:
+  db_postgres:
+    image: postgres:15-alpine
+    container_name: guess_game_db
+    restart: always
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: secretpass
+      POSTGRES_DB: postgres
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    networks:
+      - guess_game_network
+
+  backend:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: always
+    environment:
+      FLASK_APP: run.py
+      FLASK_DB_TYPE: postgres
+      FLASK_DB_USER: postgres
+      FLASK_DB_NAME: postgres
+      FLASK_DB_PASSWORD: secretpass
+      FLASK_DB_HOST: db_postgres
+      FLASK_DB_PORT: "5432"
+    depends_on:
+      db_postgres:
+        condition: service_healthy
+    networks:
+      - guess_game_network
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      args:
+        REACT_APP_BACKEND_URL: /api
+    image: guess_game_frontend:latest
+    container_name: guess_game_frontend
+    restart: always
+    ports:
+      - "8080:80"
+    depends_on:
+      - backend
+    networks:
+      - guess_game_network
+
+volumes:
+  postgres_data:
+
+networks:
+  guess_game_network:
+    driver: bridge
